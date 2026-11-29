@@ -42,13 +42,21 @@ dependencies:
 - repo_url: boykush/backstage-app
   name: catalog-remote-mcp
   host: github.com
-  resolved_commit: 6c54c07ff81a2034cac9676f359af06df3a22cb7
-  resolved_ref: 6c54c07ff81a2034cac9676f359af06df3a22cb7
-  version: 0.1.0
+  resolved_commit: c48cf80dbdf9fba7df82089c076a826bcb344815
+  resolved_ref: c48cf80dbdf9fba7df82089c076a826bcb344815
+  version: 0.2.0
   virtual_path: agent-plugins/catalog-remote-mcp
   is_virtual: true
-  package_type: apm_package
-  content_hash: sha256:0e285b9c853b915dd9b23976f8c12c7724499c0171dd682274affd5c854575d6
+  package_type: skill_bundle
+  deployed_files:
+  - .agents/skills/catalog-entity
+  - .agents/skills/catalog-entity/SKILL.md
+  - .claude/skills/catalog-entity
+  - .claude/skills/catalog-entity/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/catalog-entity/SKILL.md: sha256:f0ae813299899965717f3e9b7cf269f4df4f4f0b305989d7126d49acf60d80d5
+    .claude/skills/catalog-entity/SKILL.md: sha256:f0ae813299899965717f3e9b7cf269f4df4f4f0b305989d7126d49acf60d80d5
+  content_hash: sha256:e89c3bd0993f89860eb1ef0fb5b9bc8f5ab31a8824151843a8fe2c4066e398d2
 - repo_url: boykush/infrastructure-as-code
   name: jaeger-remote-mcp
   host: github.com
@@ -133,6 +141,24 @@ deployments:
   active_owner: boykush/adr/plugins/adr-remote-mcp
   content_hash: sha256:7db35c60c4f6922baaf1118445ef6282dc4ed01454ea1ebab4ef6f358790eb67
 - kind: project-relative
+  target: claude
+  value: .claude/skills/catalog-entity
+  runtime: null
+  scope: project
+  owners:
+  - boykush/backstage-app/agent-plugins/catalog-remote-mcp
+  active_owner: boykush/backstage-app/agent-plugins/catalog-remote-mcp
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/catalog-entity/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - boykush/backstage-app/agent-plugins/catalog-remote-mcp
+  active_owner: boykush/backstage-app/agent-plugins/catalog-remote-mcp
+  content_hash: sha256:f0ae813299899965717f3e9b7cf269f4df4f4f0b305989d7126d49acf60d80d5
+- kind: project-relative
   target: codex
   value: .agents/skills/ade-rule-dsl
   runtime: null
@@ -204,6 +230,24 @@ deployments:
   - boykush/adr/plugins/adr-remote-mcp
   active_owner: boykush/adr/plugins/adr-remote-mcp
   content_hash: sha256:7db35c60c4f6922baaf1118445ef6282dc4ed01454ea1ebab4ef6f358790eb67
+- kind: project-relative
+  target: codex
+  value: .agents/skills/catalog-entity
+  runtime: null
+  scope: project
+  owners:
+  - boykush/backstage-app/agent-plugins/catalog-remote-mcp
+  active_owner: boykush/backstage-app/agent-plugins/catalog-remote-mcp
+  content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/catalog-entity/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - boykush/backstage-app/agent-plugins/catalog-remote-mcp
+  active_owner: boykush/backstage-app/agent-plugins/catalog-remote-mcp
+  content_hash: sha256:f0ae813299899965717f3e9b7cf269f4df4f4f0b305989d7126d49acf60d80d5
 - kind: uri
   target: mcp
   value: adr
