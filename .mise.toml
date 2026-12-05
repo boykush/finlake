@@ -5,7 +5,7 @@ hk = "2.14.0"
 pkl = "0.33.1"
 buf = "1.75.0"
 # image の脆弱性を CI（.github/workflows/image.yml）で見る。
-trivy = "0.76.2"
+trivy = "0.77.0"
 # r2 タスクが R2 の接続情報を Parameter Store から引くのに使う。
 awscli = "2.42.3"
 
