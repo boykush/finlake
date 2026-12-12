@@ -13,7 +13,7 @@
 
 ## Git
 
-トランクベース開発。worktree を使う場合を除き、main に直接コミットする。
+トランクベース開発。main へは短いブランチから PR で入れる（直接の push は ruleset が止める）。
 
 この repo が出すのはイメージ（`ghcr.io/boykush/finlake`）まで。k8s のマニフェスト・Secret・公開ホスト名は
 [boykush/infrastructure-as-code](https://github.com/boykush/infrastructure-as-code) が持つので、ここには置かない。
