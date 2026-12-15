@@ -44,7 +44,7 @@ internal/mcpserver/     MCP サーバー（service の RPC を tool として載
 ```
 raw/moneyforward/month=YYYY-MM/<名前>.csv           マネーフォワードの CSV（月に1つ）
 product/transactions/month=YYYY-MM/data.parquet     明細
-raw/balances/date=YYYY-MM-DD/balance.csv            MCP で記録した実際の残高（日に1つ）
+product/balances/date=YYYY-MM-DD/balance.csv        MCP で記録した実際の残高（日に1つ）
 ```
 
 raw 層の CSV は、MCP の `upload_moneyforward_csv` で受け取って `transactions.csv`（UTF-8）として置くか、
