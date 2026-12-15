@@ -73,8 +73,13 @@ func addTool[Req, Res any, PReq interface {
 		InputSchema:  messageSchema(md.Input()),
 		OutputSchema: messageSchema(md.Output()),
 	}
-	if opts, ok := md.Options().(*descriptorpb.MethodOptions); ok && opts.GetIdempotencyLevel() == descriptorpb.MethodOptions_NO_SIDE_EFFECTS {
-		tool.Annotations = &mcp.ToolAnnotations{ReadOnlyHint: true}
+	if opts, ok := md.Options().(*descriptorpb.MethodOptions); ok {
+		switch opts.GetIdempotencyLevel() {
+		case descriptorpb.MethodOptions_NO_SIDE_EFFECTS:
+			tool.Annotations = &mcp.ToolAnnotations{ReadOnlyHint: true}
+		case descriptorpb.MethodOptions_IDEMPOTENT:
+			tool.Annotations = &mcp.ToolAnnotations{IdempotentHint: true}
+		}
 	}
 
 	s.AddTool(tool, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {

@@ -3,11 +3,13 @@ package mcpserver
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/boykush/finlake/gen/finlake/v1/finlakev1connect"
+	"github.com/boykush/finlake/internal/balance"
 	"github.com/boykush/finlake/internal/ledger"
 )
 
@@ -20,14 +22,18 @@ type Config struct {
 	CaptureContent bool
 }
 
-// NewServer は LedgerService の RPC を tool として載せた MCP サーバーを返す。
-func NewServer(svc *ledger.Service, version string, cfg Config) (*mcp.Server, error) {
+// NewServer は LedgerService と BalanceService の RPC を tool として載せた MCP サーバーを返す。
+func NewServer(svc *ledger.Service, bal *balance.Service, version string, cfg Config) (*mcp.Server, error) {
 	service, err := loadService(finlakev1connect.LedgerServiceName)
 	if err != nil {
 		return nil, err
 	}
+	balanceService, err := loadService(finlakev1connect.BalanceServiceName)
+	if err != nil {
+		return nil, err
+	}
 	s := mcp.NewServer(&mcp.Implementation{Name: "finlake", Version: version}, &mcp.ServerOptions{
-		Instructions: comment(service),
+		Instructions: strings.Join([]string{comment(service), comment(balanceService)}, "\n\n"),
 	})
 	if cfg.TracerProvider != nil {
 		s.AddReceivingMiddleware(traceRequests(cfg.TracerProvider, cfg.CaptureContent))
@@ -37,6 +43,9 @@ func NewServer(svc *ledger.Service, version string, cfg Config) (*mcp.Server, er
 	addTool(s, service, "GetMonthlySummary", svc.GetMonthlySummary)
 	addTool(s, service, "ListTransactions", svc.ListTransactions)
 	addTool(s, service, "AggregateTransactions", svc.AggregateTransactions)
+	addTool(s, balanceService, "RecordBalance", bal.RecordBalance)
+	addTool(s, balanceService, "GetBalance", bal.GetBalance)
+	addTool(s, balanceService, "ListBalances", bal.ListBalances)
 	return s, nil
 }
 

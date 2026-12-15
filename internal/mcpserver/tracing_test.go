@@ -87,7 +87,7 @@ func TestRequestsAreTraced(t *testing.T) {
 	if res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "get_monthly_summary", Arguments: map[string]any{"month": "2020-01"}}); err != nil || !res.IsError {
 		t.Fatalf("get_monthly_summary of an empty month: err = %v, want a result that is an error", err)
 	}
-	if _, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "get_balance", Arguments: map[string]any{}}); err == nil {
+	if _, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "no_such_tool", Arguments: map[string]any{}}); err == nil {
 		t.Fatal("call of a tool the server does not have succeeded")
 	}
 
@@ -108,7 +108,7 @@ func TestRequestsAreTraced(t *testing.T) {
 		{name: "tools/call get_monthly_summary", attrs: toolCall("get_monthly_summary", map[attribute.Key]string{"error.type": "tool_error"}), status: codes.Error},
 		// どの tool にも届いていないので名前に tool は入らない。呼び出し側はどんな名前でも求められる。
 		// 無いものを求めたのは呼び出し側の非で、サーバーの失敗ではない。
-		{name: "tools/call", attrs: toolCall("get_balance", map[attribute.Key]string{"rpc.response.status_code": "-32602"})},
+		{name: "tools/call", attrs: toolCall("no_such_tool", map[attribute.Key]string{"rpc.response.status_code": "-32602"})},
 	}
 
 	spans := recorder.Ended()[handshake:]

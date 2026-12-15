@@ -9,6 +9,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/boykush/finlake/internal/balance"
 	"github.com/boykush/finlake/internal/ledger"
 	"github.com/boykush/finlake/internal/ledger/ledgertest"
 )
@@ -16,7 +17,9 @@ import (
 // newServer はサンプルの明細を引く MCP サーバーを返す。
 func newServer(t *testing.T, cfg Config) *mcp.Server {
 	t.Helper()
-	s, err := NewServer(ledger.NewService(ledger.NewStore(ledgertest.Lake(t))), "test", cfg)
+	l := ledgertest.Lake(t)
+	store := ledger.NewStore(l)
+	s, err := NewServer(ledger.NewService(store), balance.NewService(l, store), "test", cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

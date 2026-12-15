@@ -17,7 +17,7 @@ MCP サーバーで配る。主な利用先は [boykush/life](https://github.com
 | --- | --- |
 | `finlake transform --month <月>` | raw 層の CSV を product の明細（Parquet）に変換する |
 | `finlake sync [--dry-run]` | product が無いか、product より後に raw 層へ CSV が置かれた月をすべて変換する。無ければ何もしない |
-| `finlake mcp --addr <host:port>` | product の明細を MCP（Streamable HTTP、`/mcp`）で配る |
+| `finlake mcp --addr <host:port>` | product の明細と残高の見積もりを MCP（Streamable HTTP、`/mcp`）で配り、残高の記録を受け取る |
 
 `<月>` は `YYYY-MM`・`current`（既定）・`previous`。`current` / `previous` は JST で数える。同じ月を
 流し直すと上書きするので、月の途中で何度流してもよい。
@@ -31,6 +31,7 @@ internal/moneyforward/  マネーフォワード ME の CSV を読む（Shift_JI
 internal/lake/          DuckDB の接続とデータレイクのパス
 internal/transform/     raw → product の変換（transactions.sql）
 internal/ledger/        product の明細を引くクエリと、それを配る service
+internal/balance/       実際の残高の記録と、それに収支を足した見積もり
 internal/mcpserver/     MCP サーバー（service の RPC を tool として載せる）
 ```
 
@@ -42,6 +43,7 @@ internal/mcpserver/     MCP サーバー（service の RPC を tool として載
 ```
 raw/moneyforward/month=YYYY-MM/<名前>.csv           マネーフォワードの CSV（月に1つ）
 product/transactions/month=YYYY-MM/data.parquet     明細
+raw/balances/date=YYYY-MM-DD/balance.csv            MCP で記録した実際の残高（日に1つ）
 ```
 
 raw 層の CSV は、マネーフォワード ME の画面から落としたファイルをそのまま（名前も Shift_JIS も変えずに）手で
@@ -63,7 +65,7 @@ product の明細の列:
 
 ### 配信の I/F
 
-MCP の tool は service（`proto/finlake/v1/ledger.proto`）の RPC から出る。RPC を1つ足すと、
+MCP の tool は service（`proto/finlake/v1/` の `LedgerService` と `BalanceService`）の RPC から出る。RPC を1つ足すと、
 `internal/mcpserver/server.go` で載せた時点で tool として出る。tool の名前は RPC 名の snake_case、説明と引数・結果の
 形は proto のコメントと message から作るので、どんな tool があるかは proto を読む。
 
@@ -86,6 +88,14 @@ tool の引数（`gen_ai.tool.call.arguments`）とエラーの文面（status �
 閉じたときに限る。
 
 [boykush/adr](https://github.com/boykush/adr) の MCP サーバー（`adi mcp`）と同じ作り。
+
+### 残高
+
+マネーフォワードの明細は収支しか持たないので、実際の貯蓄額（残高）は MCP の `record_balance` で日付つきで
+記録する（その日の明細を反映した後の残高として扱う）。`get_balance` は、対象日以前で最後に記録した残高に、
+その翌日から対象日までの収支（`income` と `expense`。振替・計算対象外は入らない）を足して見積もる。
+見積もりが実際とずれたら、その日の残高を記録し直せば、そこから先はその記録から数える。`record_balance` は
+前の記録からの見積もりと記録した残高との差も返す。同じ日付に記録し直すと置き換える。
 
 ## 環境変数
 

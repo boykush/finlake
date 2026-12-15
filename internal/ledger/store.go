@@ -235,3 +235,43 @@ LIMIT ?`, args...)
 	}
 	return out, rows.Err()
 }
+
+// Net は after の翌日から through まで（through を含む）の明細の収支。
+type Net struct {
+	Income, Expense, Net, Count int64
+}
+
+// NetBetween は after（含まない）から through（含む）までの明細の収支を返す。日付は YYYY-MM-DD。
+func (s *Store) NetBetween(ctx context.Context, after, through string) (Net, error) {
+	var n Net
+	rows, ok, err := s.query(ctx, "SELECT"+totalsSelect+" FROM "+s.transactions()+" WHERE date > ?::DATE AND date <= ?::DATE", after, through)
+	if err != nil || !ok {
+		return n, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		if err := rows.Scan(&n.Income, &n.Expense, &n.Net, &n.Count); err != nil {
+			return n, err
+		}
+	}
+	return n, rows.Err()
+}
+
+// LastDate は取り込み済みの明細の最後の日付（YYYY-MM-DD）を返す。明細が無ければ空。
+func (s *Store) LastDate(ctx context.Context) (string, error) {
+	rows, ok, err := s.query(ctx, "SELECT max(date) FROM "+s.transactions())
+	if err != nil || !ok {
+		return "", err
+	}
+	defer rows.Close()
+	var last sql.NullTime
+	for rows.Next() {
+		if err := rows.Scan(&last); err != nil {
+			return "", err
+		}
+	}
+	if !last.Valid {
+		return "", rows.Err()
+	}
+	return last.Time.Format(time.DateOnly), rows.Err()
+}
