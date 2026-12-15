@@ -81,7 +81,7 @@ description = "Serve the MCP server on 127.0.0.1:8080"
 run = 'FINLAKE_LAKE_ROOT="${FINLAKE_LAKE_ROOT:-{{config_root}}/.data}" go run ./cmd/finlake mcp --addr 127.0.0.1:8080'
 
 # 本番の R2 に向けて流す。R2 を指すのはこのタスクだけで、ほかは .data/ のまま。
-# R2 の接続情報は手元に置かず、クラスタの sync が使うのと同じ parameter を流すたびに引く（先に
+# R2 の接続情報は手元に置かず、クラスタの sync と mcp が使うのと同じ parameter を流すたびに引く（先に
 # `aws login`）。持ち主は iac（applications/finlake/externalsecret.yaml）で、書くのも iac のタスク。
 # エンドポイントが空だと DuckDB は AWS の S3 に向かうので、引けなければ流さない。
 [tasks.r2]
@@ -91,7 +91,7 @@ env = { FINLAKE_LAKE_ROOT = "s3://finlake", FINLAKE_S3_REGION = "auto", FINLAKE_
 run = """
 set -eu
 param() {
-  aws ssm get-parameter --name "/cluster-secrets/finlake/finlake-r2-sync/$1" \\
+  aws ssm get-parameter --name "/cluster-secrets/finlake/finlake-r2/$1" \\
     --with-decryption --query Parameter.Value --output text
 }
 FINLAKE_S3_ENDPOINT="$(param FINLAKE_S3_ENDPOINT)"
