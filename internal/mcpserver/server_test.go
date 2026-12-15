@@ -12,6 +12,7 @@ import (
 	"github.com/boykush/finlake/internal/balance"
 	"github.com/boykush/finlake/internal/ledger"
 	"github.com/boykush/finlake/internal/ledger/ledgertest"
+	"github.com/boykush/finlake/internal/upload"
 )
 
 // newServer はサンプルの明細を引く MCP サーバーを返す。
@@ -19,7 +20,7 @@ func newServer(t *testing.T, cfg Config) *mcp.Server {
 	t.Helper()
 	l := ledgertest.Lake(t)
 	store := ledger.NewStore(l)
-	s, err := NewServer(ledger.NewService(store), balance.NewService(l, store), "test", cfg)
+	s, err := NewServer(ledger.NewService(store), upload.NewService(l), balance.NewService(l, store), "test", cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,7 +3,7 @@
 //
 //	finlake transform [--month YYYY-MM|current|previous]  raw 層の CSV を product の明細へ
 //	finlake sync      [--dry-run]                         product より新しい raw 層の CSV を明細へ
-//	finlake mcp       [--addr host:port]                  明細と残高の見積もりを MCP で配り、残高の記録を受け取る
+//	finlake mcp       [--addr host:port]                  明細と残高の見積もりを MCP で配り、raw 層に置く CSV と残高の記録を受け取る
 //	finlake duckdb-extensions <dir>                       DuckDB の拡張を dir に入れる（イメージのビルド用）
 package main
 
@@ -28,6 +28,7 @@ import (
 	"github.com/boykush/finlake/internal/month"
 	"github.com/boykush/finlake/internal/telemetry"
 	"github.com/boykush/finlake/internal/transform"
+	"github.com/boykush/finlake/internal/upload"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 )
 
@@ -187,7 +188,7 @@ func runMCP(ctx context.Context, args []string) (err error) {
 	}
 
 	store := watchProduct(ctx, l)
-	server, err := mcpserver.NewServer(ledger.NewService(store), balance.NewService(l, store), version, cfg)
+	server, err := mcpserver.NewServer(ledger.NewService(store), upload.NewService(l), balance.NewService(l, store), version, cfg)
 	if err != nil {
 		return err
 	}
