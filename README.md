@@ -4,7 +4,7 @@
 MCP サーバーで配る。主な利用先は [boykush/life](https://github.com/boykush/life) のエージェント。
 
 ```
-マネーフォワード ME ──(手で置く)──▶ raw 層 ──(transform)──▶ product 層 ──(mcp)──▶ life のエージェント
+マネーフォワード ME ──(mcp で渡す)──▶ raw 層 ──(transform)──▶ product 層 ──(mcp)──▶ life のエージェント
                                    CSV(Shift_JIS)            Parquet
                                   └──── Cloudflare R2（DuckDB httpfs で読み書き）────┘
 ```
@@ -17,7 +17,7 @@ MCP サーバーで配る。主な利用先は [boykush/life](https://github.com
 | --- | --- |
 | `finlake transform --month <月>` | raw 層の CSV を product の明細（Parquet）に変換する |
 | `finlake sync [--dry-run]` | product が無いか、product より後に raw 層へ CSV が置かれた月をすべて変換する。無ければ何もしない |
-| `finlake mcp --addr <host:port>` | product の明細を MCP（Streamable HTTP、`/mcp`）で配る |
+| `finlake mcp --addr <host:port>` | product の明細を MCP（Streamable HTTP、`/mcp`）で配り、raw 層に置く CSV を受け取る |
 
 `<月>` は `YYYY-MM`・`current`（既定）・`previous`。`current` / `previous` は JST で数える。同じ月を
 流し直すと上書きするので、月の途中で何度流してもよい。
@@ -31,6 +31,7 @@ internal/moneyforward/  マネーフォワード ME の CSV を読む（Shift_JI
 internal/lake/          DuckDB の接続とデータレイクのパス
 internal/transform/     raw → product の変換（transactions.sql）
 internal/ledger/        product の明細を引くクエリと、それを配る service
+internal/upload/        受け取った CSV を確かめて raw 層に置く service
 internal/mcpserver/     MCP サーバー（service の RPC を tool として載せる）
 ```
 
@@ -44,8 +45,11 @@ raw/moneyforward/month=YYYY-MM/<名前>.csv           マネーフォワード�
 product/transactions/month=YYYY-MM/data.parquet     明細
 ```
 
-raw 層の CSV は、マネーフォワード ME の画面から落としたファイルをそのまま（名前も Shift_JIS も変えずに）手で
-置く。以前の取り込みで置いた UTF-8 の `transactions.csv` も同じように読む。変換は、月のフォルダに CSV が
+raw 層の CSV は、MCP の `upload_moneyforward_csv` で受け取って `transactions.csv`（UTF-8）として置くか、
+マネーフォワード ME の画面から落としたファイルをそのまま（名前も Shift_JIS も変えずに）手で置く。どちらも同じように
+読む。`upload_moneyforward_csv` は transform と同じ確かめ（列、明細がすべて1つの月のものか）を置く前に行い、同じ
+月に自分が置いたものは置き換えるが、手で置いた別の CSV がある月には置かない（月に2つになると変換できないため。
+消すのは人が手で行う）。変換は、月のフォルダに CSV が
 ちょうど1つあり、中の明細がすべてその月のものであることを確かめてから product を作る。
 
 product の明細の列:
@@ -63,7 +67,7 @@ product の明細の列:
 
 ### 配信の I/F
 
-MCP の tool は service（`proto/finlake/v1/ledger.proto`）の RPC から出る。RPC を1つ足すと、
+MCP の tool は service（`proto/finlake/v1/` の `LedgerService` と `UploadService`）の RPC から出る。RPC を1つ足すと、
 `internal/mcpserver/server.go` で載せた時点で tool として出る。tool の名前は RPC 名の snake_case、説明と引数・結果の
 形は proto のコメントと message から作るので、どんな tool があるかは proto を読む。
 
@@ -82,7 +86,7 @@ trace を続ける。
 
 tool の引数（`gen_ai.tool.call.arguments`）とエラーの文面（status の description）は、
 `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true` のときだけ載る。conventions が引数を opt-in にしていて、
-エラーの文面はその引数を引用するため。キーワードなど家計の中身が引数に入るので、付けるのは送り先を自分だけに
+エラーの文面はその引数を引用するため。キーワードや `upload_moneyforward_csv` の CSV そのものなど家計の中身が引数に入るので、付けるのは送り先を自分だけに
 閉じたときに限る。
 
 [boykush/adr](https://github.com/boykush/adr) の MCP サーバー（`adi mcp`）と同じ作り。
@@ -103,8 +107,9 @@ tool の引数（`gen_ai.tool.call.arguments`）とエラーの文面（status �
 
 ## 取り込み
 
-毎月、マネーフォワード ME から落とした CSV を R2 に置き（置き方は「データレイク」）、クラスタの `sync` を流して
-明細にする。毎月の進め方は利用側（boykush/life）の skill が持つ。
+毎月、マネーフォワード ME から落とした CSV をチャットから MCP の `upload_moneyforward_csv` に渡して R2 に置き
+（置き方は「データレイク」）、クラスタの `sync` を流して明細にする。置いた月は次の `sync` で明細になり、`mcp` は
+それを5分以内に読み直す。毎月の進め方は利用側（boykush/life）の skill が持つ。
 
 ## デプロイ
 
@@ -115,7 +120,7 @@ iac 側で要るもの:
 
 - `sync` の CronJob。いつ流すかと手での流し方は iac が持つ
 - `mcp` の Deployment / Service（port 8080、probe は `/healthz`）と、Cloudflare Tunnel のホスト名
-- Secret: R2 のトークン（Object Read & Write）。`sync` と `mcp` で同じものを使う
+- Secret: R2 のトークン（Object Read & Write）。`sync` と `mcp` で同じものを使う（`mcp` も raw 層に CSV を書く）
 - `mcp` の認証: 公開ホスト名に Cloudflare Access を掛け、クラスタ内からは経路上の Pod 以外を止める
 
 公開エンドポイントは `https://finlake-mcp.boykush.com/mcp`。利用側（life）はこれを自分の `apm.yml` の

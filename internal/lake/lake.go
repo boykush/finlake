@@ -4,7 +4,7 @@
 // ローカルのディレクトリで、
 // どちらでも同じパス配置で読み書きする。
 //
-//	raw/moneyforward/month=YYYY-MM/<名前>.csv          マネーフォワードの CSV（月に1つ）
+//	raw/moneyforward/month=YYYY-MM/<名前>.csv          マネーフォワードの CSV（月に1つ。MCP で置いたものは transactions.csv）
 //	product/transactions/month=YYYY-MM/data.parquet    transform が作る明細
 package lake
 
@@ -153,6 +153,11 @@ func (l *Lake) RawGlob(m month.Month) string {
 	return l.Path("raw", "moneyforward", "month="+m.String(), "*.csv")
 }
 
+// RawUpload は MCP で受け取った対象月の CSV を置くパス。手で置くファイルと違い、名前を決めて置く。
+func (l *Lake) RawUpload(m month.Month) string {
+	return l.Path("raw", "moneyforward", "month="+m.String(), "transactions.csv")
+}
+
 // RawGlobAll はすべての月の raw の CSV に当たる glob。
 func (l *Lake) RawGlobAll() string {
 	return l.Path("raw", "moneyforward", "*", "*.csv")
@@ -217,6 +222,21 @@ func (l *Lake) ReadFile(ctx context.Context, p string) ([]byte, error) {
 		return nil, fmt.Errorf("read %s: %w", p, err)
 	}
 	return body, nil
+}
+
+// WriteFile は body をそのまま p に書く。S3 互換ストレージにも書けるよう DuckDB の COPY で書く。
+// 1列の CSV として、引用符を効かなくして書くと中身が変わらない。COPY は最後に改行を1つ
+// 足すので、body の末尾の改行は1つ外して渡す（末尾に改行が無ければ1つ付く）。
+func (l *Lake) WriteFile(ctx context.Context, p string, body []byte) error {
+	if err := l.PrepareWrite(p); err != nil {
+		return err
+	}
+	content := strings.TrimSuffix(string(body), "\n")
+	q := "COPY (SELECT ?::VARCHAR) TO " + Quote(p) + " (FORMAT csv, HEADER false, QUOTE '', ESCAPE '')"
+	if _, err := l.DB.ExecContext(ctx, q, content); err != nil {
+		return fmt.Errorf("write %s: %w", p, err)
+	}
+	return nil
 }
 
 // Quote は SQL の文字列リテラルにする。COPY の宛先や secret はパラメータで渡せないため。

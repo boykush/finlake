@@ -20,6 +20,12 @@
   
     - [LedgerService](#finlake-v1-LedgerService)
   
+- [finlake/v1/upload.proto](#finlake_v1_upload-proto)
+    - [UploadMoneyforwardCsvRequest](#finlake-v1-UploadMoneyforwardCsvRequest)
+    - [UploadMoneyforwardCsvResponse](#finlake-v1-UploadMoneyforwardCsvResponse)
+  
+    - [UploadService](#finlake-v1-UploadService)
+  
 - [Scalar Value Types](#scalar-value-types)
 
 
@@ -289,6 +295,66 @@
 | GetMonthlySummary | [GetMonthlySummaryRequest](#finlake-v1-GetMonthlySummaryRequest) | [GetMonthlySummaryResponse](#finlake-v1-GetMonthlySummaryResponse) | 対象月の収入・支出・収支と、大項目ごとの内訳を返す |
 | ListTransactions | [ListTransactionsRequest](#finlake-v1-ListTransactionsRequest) | [ListTransactionsResponse](#finlake-v1-ListTransactionsResponse) | 対象月（または期間）の明細を日付順に返す。区分・大項目・キーワード（内容とメモの部分一致）で絞り込める |
 | AggregateTransactions | [AggregateTransactionsRequest](#finlake-v1-AggregateTransactionsRequest) | [AggregateTransactionsResponse](#finlake-v1-AggregateTransactionsResponse) | 収入か支出の明細を、選んだ切り口でまとめて返す。何をどう分けて比べたいかが決まっているなら、 明細を読んで足し合わせる代わりにこれを使う。 切り口（group_by）に month か date を入れると、その期間ごとの金額を列にした表になり、行ごとに 期間の中央値・最小・最大が付く。入れなければ、期間全体の合計の行だけを返す。 |
+
+ 
+
+
+
+<a name="finlake_v1_upload-proto"></a>
+<p align="right"><a href="#top">Top</a></p>
+
+## finlake/v1/upload.proto
+
+
+
+<a name="finlake-v1-UploadMoneyforwardCsvRequest"></a>
+
+### UploadMoneyforwardCsvRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| csv | [string](#string) |  | CSV の中身（テキスト）。マネーフォワード ME の入出金明細から落としたものを、ヘッダー行 （&#34;計算対象&#34;,&#34;日付&#34;,&#34;内容&#34;,...）から行を足し引きせずにそのまま渡す |
+| month | [string](#string) | optional | 置くつもりの月（YYYY-MM）。渡すと、CSV の明細がこの月のものかを確かめ、違えば置かない |
+
+
+
+
+
+
+<a name="finlake-v1-UploadMoneyforwardCsvResponse"></a>
+
+### UploadMoneyforwardCsvResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| month | [string](#string) |  | 置いた月（YYYY-MM） |
+| rows | [int64](#int64) |  | 置いた明細の行数（ヘッダーを除く） |
+| replaced | [bool](#bool) |  | その月にこの tool で置いた CSV を置き換えたか |
+
+
+
+
+
+ 
+
+ 
+
+ 
+
+
+<a name="finlake-v1-UploadService"></a>
+
+### UploadService
+マネーフォワード ME の入出金明細の CSV をデータレイク（raw 層）に置く。
+置いた月は、クラスタの sync が次に流れたときに明細になり、明細を引く tool で読めるようになる。
+
+| Method Name | Request Type | Response Type | Description |
+| ----------- | ------------ | ------------- | ------------|
+| UploadMoneyforwardCsv | [UploadMoneyforwardCsvRequest](#finlake-v1-UploadMoneyforwardCsvRequest) | [UploadMoneyforwardCsvResponse](#finlake-v1-UploadMoneyforwardCsvResponse) | マネーフォワード ME の入出金明細の CSV を1か月ぶん受け取り、その月の raw 層に置く。 明細はすべて同じ月のものでなければならず、置く月は中身の日付から決まる。 同じ月にこの tool で置いた CSV があれば置き換える。その月に手で置いた別の CSV があれば置かずに断る |
 
  
 
