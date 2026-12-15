@@ -17,7 +17,7 @@ import (
 	"github.com/boykush/finlake/internal/month"
 )
 
-// Service は finlake.v1.BalanceService の実装。記録は lake の raw/balances/ に日ごとの CSV で置き、
+// Service は finlake.v1.BalanceService の実装。記録は lake の product/balances/ に日ごとの CSV で置き、
 // 収支は store の明細から引く。
 type Service struct {
 	lake  *lake.Lake
