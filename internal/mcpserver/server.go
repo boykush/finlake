@@ -1,14 +1,16 @@
-// Package mcpserver は product の明細を MCP で配るサーバー。
+// Package mcpserver は product の明細を MCP で配り、raw 層に置く CSV を MCP で受け取るサーバー。
 package mcpserver
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/boykush/finlake/gen/finlake/v1/finlakev1connect"
 	"github.com/boykush/finlake/internal/ledger"
+	"github.com/boykush/finlake/internal/upload"
 )
 
 // Config はサーバーのトレースの設定。ゼロ値なら何もトレースしない。
@@ -20,14 +22,18 @@ type Config struct {
 	CaptureContent bool
 }
 
-// NewServer は LedgerService の RPC を tool として載せた MCP サーバーを返す。
-func NewServer(svc *ledger.Service, version string, cfg Config) (*mcp.Server, error) {
+// NewServer は LedgerService と UploadService の RPC を tool として載せた MCP サーバーを返す。
+func NewServer(svc *ledger.Service, up *upload.Service, version string, cfg Config) (*mcp.Server, error) {
 	service, err := loadService(finlakev1connect.LedgerServiceName)
 	if err != nil {
 		return nil, err
 	}
+	uploadService, err := loadService(finlakev1connect.UploadServiceName)
+	if err != nil {
+		return nil, err
+	}
 	s := mcp.NewServer(&mcp.Implementation{Name: "finlake", Version: version}, &mcp.ServerOptions{
-		Instructions: comment(service),
+		Instructions: strings.Join([]string{comment(service), comment(uploadService)}, "\n\n"),
 	})
 	if cfg.TracerProvider != nil {
 		s.AddReceivingMiddleware(traceRequests(cfg.TracerProvider, cfg.CaptureContent))
@@ -37,6 +43,7 @@ func NewServer(svc *ledger.Service, version string, cfg Config) (*mcp.Server, er
 	addTool(s, service, "GetMonthlySummary", svc.GetMonthlySummary)
 	addTool(s, service, "ListTransactions", svc.ListTransactions)
 	addTool(s, service, "AggregateTransactions", svc.AggregateTransactions)
+	addTool(s, uploadService, "UploadMoneyforwardCsv", up.UploadMoneyforwardCsv)
 	return s, nil
 }
 

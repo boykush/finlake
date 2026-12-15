@@ -1,0 +1,31 @@
+syntax = "proto3";
+
+package finlake.v1;
+
+// マネーフォワード ME の入出金明細の CSV をデータレイク（raw 層）に置く。
+// 置いた月は、クラスタの sync が次に流れたときに明細になり、明細を引く tool で読めるようになる。
+service UploadService {
+  // マネーフォワード ME の入出金明細の CSV を1か月ぶん受け取り、その月の raw 層に置く。
+  // 明細はすべて同じ月のものでなければならず、置く月は中身の日付から決まる。
+  // 同じ月にこの tool で置いた CSV があれば置き換える。その月に手で置いた別の CSV があれば置かずに断る
+  rpc UploadMoneyforwardCsv(UploadMoneyforwardCsvRequest) returns (UploadMoneyforwardCsvResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message UploadMoneyforwardCsvRequest {
+  // CSV の中身（テキスト）。マネーフォワード ME の入出金明細から落としたものを、ヘッダー行
+  // （"計算対象","日付","内容",...）から行を足し引きせずにそのまま渡す
+  string csv = 1;
+  // 置くつもりの月（YYYY-MM）。渡すと、CSV の明細がこの月のものかを確かめ、違えば置かない
+  optional string month = 2;
+}
+
+message UploadMoneyforwardCsvResponse {
+  // 置いた月（YYYY-MM）
+  string month = 1;
+  // 置いた明細の行数（ヘッダーを除く）
+  int64 rows = 2;
+  // その月にこの tool で置いた CSV を置き換えたか
+  bool replaced = 3;
+}

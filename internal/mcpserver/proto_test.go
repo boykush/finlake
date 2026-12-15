@@ -18,7 +18,7 @@ func TestToolsComeFromProto(t *testing.T) {
 	defer srv.Close()
 	cs := connectHTTP(t, srv.URL+"/mcp")
 
-	if got := cs.InitializeResult().Instructions; !strings.Contains(got, "振替") {
+	if got := cs.InitializeResult().Instructions; !strings.Contains(got, "振替") || !strings.Contains(got, "CSV をデータレイク") {
 		t.Errorf("instructions = %q", got)
 	}
 
@@ -30,7 +30,9 @@ func TestToolsComeFromProto(t *testing.T) {
 	var listTransactions *mcp.Tool
 	for _, tool := range list.Tools {
 		names = append(names, tool.Name)
-		if tool.Description == "" || tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
+		// 書く tool だけが読み取り専用でなく、何度呼んでも同じになる（idempotency_level から）。
+		writes := tool.Name == "upload_moneyforward_csv"
+		if tool.Description == "" || tool.Annotations == nil || tool.Annotations.ReadOnlyHint == writes || tool.Annotations.IdempotentHint != writes {
 			t.Errorf("tool %s = %+v", tool.Name, tool)
 		}
 		if tool.Name == "list_transactions" {
@@ -38,7 +40,7 @@ func TestToolsComeFromProto(t *testing.T) {
 		}
 	}
 	slices.Sort(names)
-	if want := []string{"aggregate_transactions", "get_monthly_summary", "list_months", "list_transactions"}; !slices.Equal(names, want) {
+	if want := []string{"aggregate_transactions", "get_monthly_summary", "list_months", "list_transactions", "upload_moneyforward_csv"}; !slices.Equal(names, want) {
 		t.Fatalf("tools = %v, want %v", names, want)
 	}
 	schema, _ := json.Marshal(listTransactions.InputSchema)
