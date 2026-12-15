@@ -1,4 +1,4 @@
-// Package mcpserver は product の明細を MCP で配り、raw 層に置く CSV を MCP で受け取るサーバー。
+// Package mcpserver は product の明細を MCP で配るサーバー。
 package mcpserver
 
 import (
@@ -9,6 +9,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/boykush/finlake/gen/finlake/v1/finlakev1connect"
+	"github.com/boykush/finlake/internal/balance"
 	"github.com/boykush/finlake/internal/ledger"
 	"github.com/boykush/finlake/internal/upload"
 )
@@ -22,8 +23,8 @@ type Config struct {
 	CaptureContent bool
 }
 
-// NewServer は LedgerService と UploadService の RPC を tool として載せた MCP サーバーを返す。
-func NewServer(svc *ledger.Service, up *upload.Service, version string, cfg Config) (*mcp.Server, error) {
+// NewServer は LedgerService・UploadService・BalanceService の RPC を tool として載せた MCP サーバーを返す。
+func NewServer(svc *ledger.Service, up *upload.Service, bal *balance.Service, version string, cfg Config) (*mcp.Server, error) {
 	service, err := loadService(finlakev1connect.LedgerServiceName)
 	if err != nil {
 		return nil, err
@@ -32,8 +33,12 @@ func NewServer(svc *ledger.Service, up *upload.Service, version string, cfg Conf
 	if err != nil {
 		return nil, err
 	}
+	balanceService, err := loadService(finlakev1connect.BalanceServiceName)
+	if err != nil {
+		return nil, err
+	}
 	s := mcp.NewServer(&mcp.Implementation{Name: "finlake", Version: version}, &mcp.ServerOptions{
-		Instructions: strings.Join([]string{comment(service), comment(uploadService)}, "\n\n"),
+		Instructions: strings.Join([]string{comment(service), comment(uploadService), comment(balanceService)}, "\n\n"),
 	})
 	if cfg.TracerProvider != nil {
 		s.AddReceivingMiddleware(traceRequests(cfg.TracerProvider, cfg.CaptureContent))
@@ -44,6 +49,9 @@ func NewServer(svc *ledger.Service, up *upload.Service, version string, cfg Conf
 	addTool(s, service, "ListTransactions", svc.ListTransactions)
 	addTool(s, service, "AggregateTransactions", svc.AggregateTransactions)
 	addTool(s, uploadService, "UploadMoneyforwardCsv", up.UploadMoneyforwardCsv)
+	addTool(s, balanceService, "RecordBalance", bal.RecordBalance)
+	addTool(s, balanceService, "GetBalance", bal.GetBalance)
+	addTool(s, balanceService, "ListBalances", bal.ListBalances)
 	return s, nil
 }
 

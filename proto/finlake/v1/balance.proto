@@ -1,0 +1,86 @@
+syntax = "proto3";
+
+package finlake.v1;
+
+// 実際の貯蓄額（残高）を日付つきで記録し、「最後に記録した残高 + その後の収支」で残高を見積もる。
+// 収支に入るのは明細の income と expense だけ（振替・計算対象外は入らない）。見積もりが実際とずれたら、
+// その日の実際の残高を記録し直すと、そこから先の見積もりが補正される。
+service BalanceService {
+  // その日の終わりの実際の残高を記録する。同じ日付に記録があれば置き換える。
+  // 前に記録した残高があれば、そこからの見積もりと、今回の残高との差も返す
+  rpc RecordBalance(RecordBalanceRequest) returns (RecordBalanceResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // 残高の見積もりを返す。基準はその日以前で最後に記録した残高で、その翌日から対象日までの明細の
+  // 収支を足す。明細は取り込み済みの日付までしか無いので、それより先の収支は入らない
+  rpc GetBalance(GetBalanceRequest) returns (GetBalanceResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // 記録した残高を日付の新しい順に返す
+  rpc ListBalances(ListBalancesRequest) returns (ListBalancesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message RecordBalanceRequest {
+  // 日付（YYYY-MM-DD）。その日の終わり（その日の明細を反映した後）の残高として扱う。未来の日付は受けない
+  string date = 1;
+  // 残高（円）
+  int64 amount = 2;
+  // メモ（どの口座を数えたかなど）
+  optional string memo = 3;
+}
+
+message RecordBalanceResponse {
+  // 記録した残高
+  BalanceRecord record = 1;
+  // 同じ日付の記録を置き換えたか
+  bool replaced = 2;
+  // 前の記録から見積もった、この日の残高（円）。前の記録が無ければ無い
+  optional int64 estimated = 3;
+  // 記録した残高 - 見積もり（円）。正なら見積もりより多かった
+  optional int64 difference = 4;
+  // 見積もりの基準にした前の記録
+  optional BalanceRecord previous = 5;
+}
+
+// 記録した残高1件。
+message BalanceRecord {
+  // 日付（YYYY-MM-DD）
+  string date = 1;
+  // 残高（円）
+  int64 amount = 2;
+  // メモ
+  optional string memo = 3;
+}
+
+message GetBalanceRequest {
+  // 見積もる日（YYYY-MM-DD）。省くと、記録と取り込み済みの明細のうち新しい方の日付
+  optional string date = 1;
+}
+
+message GetBalanceResponse {
+  // 見積もった残高（円）。base の残高 + net
+  int64 balance = 1;
+  // 見積もった日（YYYY-MM-DD）
+  string as_of = 2;
+  // 基準にした記録
+  BalanceRecord base = 3;
+  // base の翌日から as_of までの収入（円）
+  int64 income = 4;
+  // 同じ期間の支出（円、正の値）
+  int64 expense = 5;
+  // 収入 - 支出（円）
+  int64 net = 6;
+  // 同じ期間の収支に入る明細の件数
+  int64 count = 7;
+  // 取り込み済みの明細の最後の日付（YYYY-MM-DD）。as_of より前なら、その間の収支は見積もりに入っていない。
+  // 明細が無ければ無い
+  optional string transactions_through = 8;
+}
+
+message ListBalancesRequest {}
+
+message ListBalancesResponse {
+  repeated BalanceRecord records = 1;
+}

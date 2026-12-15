@@ -3,6 +3,17 @@
 
 ## Table of Contents
 
+- [finlake/v1/balance.proto](#finlake_v1_balance-proto)
+    - [BalanceRecord](#finlake-v1-BalanceRecord)
+    - [GetBalanceRequest](#finlake-v1-GetBalanceRequest)
+    - [GetBalanceResponse](#finlake-v1-GetBalanceResponse)
+    - [ListBalancesRequest](#finlake-v1-ListBalancesRequest)
+    - [ListBalancesResponse](#finlake-v1-ListBalancesResponse)
+    - [RecordBalanceRequest](#finlake-v1-RecordBalanceRequest)
+    - [RecordBalanceResponse](#finlake-v1-RecordBalanceResponse)
+  
+    - [BalanceService](#finlake-v1-BalanceService)
+  
 - [finlake/v1/ledger.proto](#finlake_v1_ledger-proto)
     - [AggregateRow](#finlake-v1-AggregateRow)
     - [AggregateTransactionsRequest](#finlake-v1-AggregateTransactionsRequest)
@@ -27,6 +38,151 @@
     - [UploadService](#finlake-v1-UploadService)
   
 - [Scalar Value Types](#scalar-value-types)
+
+
+
+<a name="finlake_v1_balance-proto"></a>
+<p align="right"><a href="#top">Top</a></p>
+
+## finlake/v1/balance.proto
+
+
+
+<a name="finlake-v1-BalanceRecord"></a>
+
+### BalanceRecord
+記録した残高1件。
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| date | [string](#string) |  | 日付（YYYY-MM-DD） |
+| amount | [int64](#int64) |  | 残高（円） |
+| memo | [string](#string) | optional | メモ |
+
+
+
+
+
+
+<a name="finlake-v1-GetBalanceRequest"></a>
+
+### GetBalanceRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| date | [string](#string) | optional | 見積もる日（YYYY-MM-DD）。省くと、記録と取り込み済みの明細のうち新しい方の日付 |
+
+
+
+
+
+
+<a name="finlake-v1-GetBalanceResponse"></a>
+
+### GetBalanceResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| balance | [int64](#int64) |  | 見積もった残高（円）。base の残高 &#43; net |
+| as_of | [string](#string) |  | 見積もった日（YYYY-MM-DD） |
+| base | [BalanceRecord](#finlake-v1-BalanceRecord) |  | 基準にした記録 |
+| income | [int64](#int64) |  | base の翌日から as_of までの収入（円） |
+| expense | [int64](#int64) |  | 同じ期間の支出（円、正の値） |
+| net | [int64](#int64) |  | 収入 - 支出（円） |
+| count | [int64](#int64) |  | 同じ期間の収支に入る明細の件数 |
+| transactions_through | [string](#string) | optional | 取り込み済みの明細の最後の日付（YYYY-MM-DD）。as_of より前なら、その間の収支は見積もりに入っていない。 明細が無ければ無い |
+
+
+
+
+
+
+<a name="finlake-v1-ListBalancesRequest"></a>
+
+### ListBalancesRequest
+
+
+
+
+
+
+
+<a name="finlake-v1-ListBalancesResponse"></a>
+
+### ListBalancesResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| records | [BalanceRecord](#finlake-v1-BalanceRecord) | repeated |  |
+
+
+
+
+
+
+<a name="finlake-v1-RecordBalanceRequest"></a>
+
+### RecordBalanceRequest
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| date | [string](#string) |  | 日付（YYYY-MM-DD）。その日の終わり（その日の明細を反映した後）の残高として扱う。未来の日付は受けない |
+| amount | [int64](#int64) |  | 残高（円） |
+| memo | [string](#string) | optional | メモ（どの口座を数えたかなど） |
+
+
+
+
+
+
+<a name="finlake-v1-RecordBalanceResponse"></a>
+
+### RecordBalanceResponse
+
+
+
+| Field | Type | Label | Description |
+| ----- | ---- | ----- | ----------- |
+| record | [BalanceRecord](#finlake-v1-BalanceRecord) |  | 記録した残高 |
+| replaced | [bool](#bool) |  | 同じ日付の記録を置き換えたか |
+| estimated | [int64](#int64) | optional | 前の記録から見積もった、この日の残高（円）。前の記録が無ければ無い |
+| difference | [int64](#int64) | optional | 記録した残高 - 見積もり（円）。正なら見積もりより多かった |
+| previous | [BalanceRecord](#finlake-v1-BalanceRecord) | optional | 見積もりの基準にした前の記録 |
+
+
+
+
+
+ 
+
+ 
+
+ 
+
+
+<a name="finlake-v1-BalanceService"></a>
+
+### BalanceService
+実際の貯蓄額（残高）を日付つきで記録し、「最後に記録した残高 &#43; その後の収支」で残高を見積もる。
+収支に入るのは明細の income と expense だけ（振替・計算対象外は入らない）。見積もりが実際とずれたら、
+その日の実際の残高を記録し直すと、そこから先の見積もりが補正される。
+
+| Method Name | Request Type | Response Type | Description |
+| ----------- | ------------ | ------------- | ------------|
+| RecordBalance | [RecordBalanceRequest](#finlake-v1-RecordBalanceRequest) | [RecordBalanceResponse](#finlake-v1-RecordBalanceResponse) | その日の終わりの実際の残高を記録する。同じ日付に記録があれば置き換える。 前に記録した残高があれば、そこからの見積もりと、今回の残高との差も返す |
+| GetBalance | [GetBalanceRequest](#finlake-v1-GetBalanceRequest) | [GetBalanceResponse](#finlake-v1-GetBalanceResponse) | 残高の見積もりを返す。基準はその日以前で最後に記録した残高で、その翌日から対象日までの明細の 収支を足す。明細は取り込み済みの日付までしか無いので、それより先の収支は入らない |
+| ListBalances | [ListBalancesRequest](#finlake-v1-ListBalancesRequest) | [ListBalancesResponse](#finlake-v1-ListBalancesResponse) | 記録した残高を日付の新しい順に返す |
+
+ 
 
 
 

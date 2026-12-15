@@ -3,7 +3,7 @@
 //
 //	finlake transform [--month YYYY-MM|current|previous]  raw 層の CSV を product の明細へ
 //	finlake sync      [--dry-run]                         product より新しい raw 層の CSV を明細へ
-//	finlake mcp       [--addr host:port]                  明細を MCP で配り、raw 層に置く CSV を受け取る
+//	finlake mcp       [--addr host:port]                  明細と残高の見積もりを MCP で配り、raw 層に置く CSV と残高の記録を受け取る
 //	finlake duckdb-extensions <dir>                       DuckDB の拡張を dir に入れる（イメージのビルド用）
 package main
 
@@ -21,6 +21,7 @@ import (
 
 	"github.com/caarlos0/env/v11"
 
+	"github.com/boykush/finlake/internal/balance"
 	"github.com/boykush/finlake/internal/lake"
 	"github.com/boykush/finlake/internal/ledger"
 	"github.com/boykush/finlake/internal/mcpserver"
@@ -39,7 +40,7 @@ const usage = `usage: finlake <command> [flags]
 commands:
   transform           convert the raw CSV of a month into the product transactions
   sync                transform every month whose raw CSV is newer than its product
-  mcp                 serve the product transactions and take raw CSV uploads over MCP
+  mcp                 serve the product transactions over MCP
   duckdb-extensions   install DuckDB extensions into a directory (image build)
   version             print the version
 `
@@ -186,7 +187,8 @@ func runMCP(ctx context.Context, args []string) (err error) {
 		defer func() { err = errors.Join(err, flush(tp)) }()
 	}
 
-	server, err := mcpserver.NewServer(ledger.NewService(watchProduct(ctx, l)), upload.NewService(l), version, cfg)
+	store := watchProduct(ctx, l)
+	server, err := mcpserver.NewServer(ledger.NewService(store), upload.NewService(l), balance.NewService(l, store), version, cfg)
 	if err != nil {
 		return err
 	}

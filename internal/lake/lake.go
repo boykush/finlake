@@ -6,6 +6,7 @@
 //
 //	raw/moneyforward/month=YYYY-MM/<名前>.csv          マネーフォワードの CSV（月に1つ。MCP で置いたものは transactions.csv）
 //	product/transactions/month=YYYY-MM/data.parquet    transform が作る明細
+//	raw/balances/date=YYYY-MM-DD/balance.csv           MCP で記録した実際の残高（日に1つ）
 package lake
 
 import (
@@ -171,6 +172,16 @@ func (l *Lake) TransactionsParquet(m month.Month) string {
 // TransactionsGlob はすべての月の明細に当たる glob。
 func (l *Lake) TransactionsGlob() string {
 	return l.Path("product", "transactions", "*", "data.parquet")
+}
+
+// Balance は date（YYYY-MM-DD）に記録した残高を置くパス。
+func (l *Lake) Balance(date string) string {
+	return l.Path("raw", "balances", "date="+date, "balance.csv")
+}
+
+// BalancesGlob はすべての日の残高に当たる glob。
+func (l *Lake) BalancesGlob() string {
+	return l.Path("raw", "balances", "*", "balance.csv")
 }
 
 var partition = regexp.MustCompile(`[/\\]month=([^/\\]*)[/\\][^/\\]+$`)
