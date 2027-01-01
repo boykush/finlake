@@ -2,7 +2,7 @@
 go = "1.27.5"
 golangci-lint = "2.16.0"
 hk = "2.14.0"
-pkl = "0.33.1"
+pkl = "0.33.2"
 buf = "1.75.0"
 # image の脆弱性を CI（.github/workflows/image.yml）で見る。
 trivy = "0.76.2"
